@@ -27,13 +27,17 @@ enum CommandInstaller {
             try fm.removeItem(at: target)
         }
 
-        let quoted = "'" + exe.path.replacingOccurrences(of: "'", with: "'\\''") + "'"
+        func quote(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
+        // Launch through LaunchServices when running from Snip.app: only then does macOS bring
+        // the window to the front. PATH is handed over so the app finds git and gh.
+        let launch = Bundle.main.bundleURL.pathExtension == "app"
+            ? "open -n -a \(quote(Bundle.main.bundleURL.path)) --env PATH=\"$PATH\" --args \"$repo\""
+            : "nohup \(quote(exe.path)) \"$repo\" >/dev/null 2>&1 &"
         let script = """
         #!/bin/sh
         \(marker): opens Snip for the repo you're in (or the path given).
         repo=$(git -C "${1:-.}" rev-parse --show-toplevel) || exit 1
-        # Started from the shell so the app inherits PATH (git, gh).
-        nohup \(quoted) "$repo" >/dev/null 2>&1 &
+        \(launch)
 
         """
         try script.write(to: target, atomically: true, encoding: .utf8)

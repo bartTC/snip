@@ -3,7 +3,8 @@
 # To get "git snip" everywhere, run once:  build/Snip.app/Contents/MacOS/Snip --install
 set -e
 here=$(dirname "$(realpath "$0")")
-bin="$here/build/Snip.app/Contents/MacOS/Snip"
-[ -x "$bin" ] || "$here/scripts/bundle.sh" >/dev/null
+app="$here/build/Snip.app"
+[ -d "$app" ] || "$here/scripts/bundle.sh" >/dev/null
 repo=$(git -C "${1:-.}" rev-parse --show-toplevel)
-nohup "$bin" "$repo" >/dev/null 2>&1 &
+# Through LaunchServices so the window comes to the front; PATH so the app finds git and gh.
+open -n -a "$app" --env PATH="$PATH" --args "$repo"
