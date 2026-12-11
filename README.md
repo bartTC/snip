@@ -13,11 +13,18 @@ Run `git snip` inside a repository and you get a table of its branches: which on
 - `git`
 - [`gh`](https://cli.github.com), logged in. Optional: Snip uses it for pull requests and branch protection. Without it everything else still works.
 
-## Build and install
+## Install
+
+Download `Snip-x.y.z.zip` from the [releases](../../releases), unzip it, move `Snip.app` to `/Applications`, then install the command once:
 
 ```sh
-./scripts/bundle.sh                              # builds build/Snip.app
-build/Snip.app/Contents/MacOS/Snip --install     # writes ~/.local/bin/git-snip
+/Applications/Snip.app/Contents/MacOS/Snip --install    # writes ~/.local/bin/git-snip
+```
+
+Or build it yourself (needs [just](https://github.com/casey/just)):
+
+```sh
+just install    # builds build/Snip.app and installs the command for it
 ```
 
 `--install` (or **Snip → Install Command Line Tool…**) writes a small launcher to `~/.local/bin/git-snip`, which must be on your `PATH`. It never overwrites a file it didn't write itself. If you move `Snip.app` somewhere else, for example to `/Applications`, run `--install` again from there.
@@ -93,9 +100,18 @@ Pull requests are looked up by branch name in the repository `gh` resolves for `
 ## Development
 
 ```sh
-swift build -c release
+just build                          # build/Snip.app, signed ad hoc
 .build/release/Snip --dump [path]   # prints the table as text, no window
-./scripts/make-icon.sh              # redraws Resources/AppIcon.{png,icns} from scripts/make-icon.swift
+just icon                           # redraws Resources/AppIcon.{png,icns} from scripts/make-icon.swift
+```
+
+### Releasing
+
+```sh
+just notary-setup       # once: stores notarization credentials in the keychain
+git tag v1.0.0
+just release v1.0.0     # signs with Developer ID, notarizes, staples: build/release/Snip-1.0.0.zip
+just publish v1.0.0     # pushes main and the tag, creates the GitHub release with the zip
 ```
 
 | File | Contents |
