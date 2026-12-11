@@ -4,6 +4,8 @@
 
 A small macOS app that lists the branches and worktrees of one git repository and helps you delete the ones you're done with.
 
+![Snip showing the branches of a repository](docs/screenshot.png)
+
 Run `git snip` inside a repository and you get a table of its branches: which ones are merged (also squash- and rebase-merged), which have an open pull request, which have unpushed commits or uncommitted changes, and which are worktrees. Select one, check its commits, delete it. Deleting a branch also removes its worktree.
 
 ## Requirements

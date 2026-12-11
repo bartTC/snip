@@ -80,6 +80,11 @@ final class Store {
                 if !visible.isEmpty { selection = [visible[min(index, visible.count - 1)].id] }
             }
             if scope != "local", !remotes.contains(scope) { scope = "local" }
+            if selection.isEmpty {
+                // SNIP_DEMO_SELECT: preselect a branch, for screenshots (scripts/make-demo-repo.sh).
+                let wanted = ProcessInfo.processInfo.environment["SNIP_DEMO_SELECT"]
+                if let row = visibleRows.first(where: { $0.branch == wanted }) ?? visibleRows.first { selection = [row.id] }
+            }
         case .failure(let error):
             loadError = error.localizedDescription
         }

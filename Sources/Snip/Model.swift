@@ -251,6 +251,7 @@ private func countDirty(_ wt: Worktree) -> Int {
 /// so it works no matter how many PRs the repository has.
 private func readPRs(_ top: URL, names: [String]) -> ([String: [PR]], String) {
     guard !names.isEmpty else { return ([:], "") }
+    if let demo = ProcessInfo.processInfo.environment["SNIP_DEMO_PRS"] { return (readDemoPRs(demo), "") }
     var prs: [String: [PR]] = [:]
     for start in stride(from: 0, to: names.count, by: 50) {
         let chunk = Array(names[start..<min(start + 50, names.count)])
@@ -305,6 +306,17 @@ private func pickPR(_ candidates: [PR]?, sha: String) -> PR? {
     return candidates.last { $0.state == "OPEN" }
         ?? candidates.last { $0.headOid == sha || $0.commitOids.contains(sha) }
         ?? candidates.last
+}
+
+/// Pull requests from a JSON file instead of GitHub, for screenshots of a made-up repository
+/// (scripts/make-demo-repo.sh): {"branch": {"number": 1, "state": "OPEN", "headOid": "…"}}.
+private func readDemoPRs(_ path: String) -> [String: [PR]] {
+    struct Demo: Decodable { let number: Int; let state: String; let headOid: String? }
+    guard let data = FileManager.default.contents(atPath: path),
+          let demo = try? JSONDecoder().decode([String: Demo].self, from: data) else { return [:] }
+    return demo.mapValues { d in
+        [PR(number: d.number, state: d.state, url: "https://github.com", headOid: d.headOid ?? "")]
+    }
 }
 
 /// Patch ids of all commits in base since a merge base, cached per merge base.
