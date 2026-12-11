@@ -1,23 +1,37 @@
 import AppKit
 import SwiftUI
 
+/// One window per process, for the repository Snip was started with.
+@MainActor let sharedStore = Store(cwd: launchURL)
+
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var window: NSWindow?
+
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Started as a bare executable from a terminal: become a regular app and come to the front.
         NSApp.setActivationPolicy(.regular)
-        bringToFront()
-        // The SwiftUI window may not exist yet at launch; try again once it does.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self.bringToFront() }
+        // The window is made here rather than by a SwiftUI Window scene: SwiftUI only creates
+        // its window once the app is active, and an app started from a terminal often isn't,
+        // so the window only appeared after clicking the Dock icon.
+        let host = NSHostingController(rootView: ContentView().environment(sharedStore))
+        host.sceneBridgingOptions = [.toolbars, .title]
+        let window = NSWindow(contentViewController: host)
+        window.isReleasedWhenClosed = false
+        window.toolbarStyle = .unified
+        // Open on the Space you're working in (e.g. next to a full-screen terminal),
+        // not on whichever Space the app was last used on.
+        window.collectionBehavior.insert(.moveToActiveSpace)
+        window.setContentSize(NSSize(width: 980, height: 540))
+        if !window.setFrameUsingName("main") { window.center() }
+        window.setFrameAutosaveName("main")
+        self.window = window
+        window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
+        NSApp.activate()
     }
 
-    /// macOS 14+ ignores self-activation of apps not started by Finder or the Dock,
-    /// so also order the window to the front explicitly.
-    private func bringToFront() {
-        NSApp.activate()
-        for window in NSApp.windows where window.canBecomeMain {
-            window.orderFrontRegardless()
-            window.makeKey()
-        }
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        window?.makeKeyAndOrderFront(nil)
+        return false
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
@@ -39,22 +53,19 @@ func installCommand() {
 
 struct SnipApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @State private var store = Store(cwd: launchURL)
 
     var body: some Scene {
-        Window("Snip", id: "main") {
-            ContentView()
-                .environment(store)
-        }
-        .defaultSize(width: 980, height: 540)
-        .commands {
-            CommandGroup(after: .appInfo) {
-                Button("Install Command Line Tool…") { installCommand() }
+        // Only here for the menu commands; the window comes from AppDelegate.
+        Settings { EmptyView() }
+            .commands {
+                CommandGroup(replacing: .appSettings) {}
+                CommandGroup(after: .appInfo) {
+                    Button("Install Command Line Tool…") { installCommand() }
+                }
+                CommandGroup(after: .toolbar) {
+                    Button("Fetch and Reload") { sharedStore.load(fetch: true) }
+                        .keyboardShortcut("r")
+                }
             }
-            CommandGroup(after: .toolbar) {
-                Button("Fetch and Reload") { store.load(fetch: true) }
-                    .keyboardShortcut("r")
-            }
-        }
     }
 }
