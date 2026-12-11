@@ -3,13 +3,14 @@
 #
 # Usage: scripts/release.sh v1.0.0
 #
-# Needs the "Developer ID Application" certificate in the keychain and notarization
-# credentials in a keychain profile (once: just notary-setup). NOTARY_PROFILE picks
-# another profile, e.g. one you already use for another app.
+# Needs the "Developer ID Application" certificate in the keychain, and notarization
+# credentials: either APPLE_ID, APPLE_TEAM_ID and APPLE_APP_PASSWORD in .env, or a keychain
+# profile (once: just notary-setup; NOTARY_PROFILE picks another one).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 tag="${1:?usage: scripts/release.sh vX.Y.Z}"
+[ -f .env ] && { set -a; source .env; set +a; }
 git rev-parse -q --verify "refs/tags/$tag" >/dev/null || { echo "No tag $tag (git tag $tag)"; exit 1; }
 [ "$(git rev-parse HEAD)" = "$(git rev-parse "$tag^{commit}")" ] || { echo "HEAD is not at $tag"; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "Working tree has uncommitted changes"; exit 1; }
@@ -25,7 +26,12 @@ echo "Submitting for notarization (usually a few minutes)…"
 upload="$out/.notarize.zip" # not the release zip: that only exists once notarization passed
 rm -f "$zip" "$upload"
 ditto -c -k --keepParent build/Snip.app "$upload"
-xcrun notarytool submit "$upload" --keychain-profile "${NOTARY_PROFILE:-snip}" --wait
+if [ -n "${APPLE_ID:-}" ]; then
+    auth=(--apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD")
+else
+    auth=(--keychain-profile "${NOTARY_PROFILE:-snip}")
+fi
+xcrun notarytool submit "$upload" "${auth[@]}" --wait
 rm -f "$upload"
 
 xcrun stapler staple build/Snip.app
