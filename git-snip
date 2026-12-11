@@ -1,0 +1,9 @@
+#!/bin/sh
+# Opens Snip for the repo you're in (or the path given), building the app first if needed.
+# To get "git snip" everywhere, run once:  build/Snip.app/Contents/MacOS/Snip --install
+set -e
+here=$(dirname "$(realpath "$0")")
+bin="$here/build/Snip.app/Contents/MacOS/Snip"
+[ -x "$bin" ] || "$here/scripts/bundle.sh" >/dev/null
+repo=$(git -C "${1:-.}" rev-parse --show-toplevel)
+nohup "$bin" "$repo" >/dev/null 2>&1 &
